@@ -72,3 +72,9 @@ npm install -D -E @biomejs/biome@latest
 ```bash
 npm dotenv
 ```
+
+## 6. AI Providers libraries
+
+```bash
+npm install langchain @langchain/core @langchain/google-genai @langchain/google @langchain/anthropic @langchain/groq
+```
