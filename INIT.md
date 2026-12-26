@@ -66,3 +66,9 @@ npm install -D -E @biomejs/biome@latest
     }
 }
 ```
+
+## 5. Install libraries
+
+```bash
+npm dotenv
+```
