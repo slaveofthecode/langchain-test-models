@@ -1,0 +1,6 @@
+[
+    { "prompt": "Ana Gil. 8 years as a backend developer with Python and AWS.", "expected": "fit" },
+    { "prompt": "Marcos Rey. 3 years as a backend developer with Python.", "expected": "fit" },
+    { "prompt": "Luis Vega. Recent Computer Science graduate, 0 years of work experience.", "expected": "reject" },
+    { "prompt": "Leo Vidal.", "expected": "review" }
+]

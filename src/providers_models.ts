@@ -1,11 +1,7 @@
-// const model = "gemini-3.5-flash-lite";
-// const model = "claude-haiku-5-5";
-// const model = "openai/gpt-oss-120b";
-
-// const provider = "google";
-// const provider = "anthropic";
-// const provider = "groq";
 export function getListProvidersModels(): { provider: string; model: string }[] {
+    /* Example
+    MODELS="google_genai:gemini-3.5-flash-lite|groq:openai/gpt-oss-120b"
+    */
     const models = process.env.MODELS;
     const listModels: { provider: string; model: string }[] = [];
 

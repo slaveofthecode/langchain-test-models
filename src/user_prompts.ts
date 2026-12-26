@@ -1,8 +1,11 @@
-export function getListUserPrompts(): string[] {
-    return [
-        "Ana Gil. 8 años como desarrolladora backend con Python y AWS.",
-        "Marcos Rey. 3 años como desarrollador backend con Python.",
-        "Luis Vega. Recién graduado en Informática, 0 años de experiencia laboral.",
-        "Leo Vidal.",
-    ];
+import { readList, readText } from "./data.js";
+import type { UserCase } from "./types.js";
+
+const FILE = "user_prompts.json";
+
+export function getListUserPrompts(): UserCase[] {
+    return readList(FILE).map(({ prompt, expected }) => ({
+        prompt: readText(prompt, "prompt", FILE),
+        expected: readText(expected, "expected", FILE),
+    }));
 }

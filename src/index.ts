@@ -1,9 +1,10 @@
 import dotenv from "dotenv";
-import { ai } from "./ai.js";
+import { runOne } from "./ai.js";
 import { getListProvidersModels } from "./providers_models.js";
 import { getListSystemPrompts } from "./system_prompts.js";
 import type { Result } from "./types.js";
 import { getListUserPrompts } from "./user_prompts.js";
+import { printResults } from "./utils.js";
 
 dotenv.config();
 
@@ -13,48 +14,40 @@ async function main_ai() {
         const listSystemPrompts = getListSystemPrompts();
         const listUserPrompts = getListUserPrompts();
 
-        const ai_result: Result[] = [];
+        // How many times the whole batch runs. Override it with BATCHES in .env.
+        const totalBatches = Number(process.env.BATCHES) || 3;
 
-        for (const itemProviderModel of listProvidersModels) {
-            const { provider, model } = itemProviderModel;
+        // Calls inside a batch run in parallel.
+        const runBatch = () => {
+            const tasks: Promise<Result>[] = [];
 
-            for (const itemSystemPrompt of listSystemPrompts) {
-                const { version, prompt: systemPrompt } = itemSystemPrompt;
-
-                for (const userPrompt of listUserPrompts) {
-                    const request = {
-                        provider,
-                        model,
-                        system_version: version,
-                        system_prompt: systemPrompt,
-                        user_prompt: userPrompt,
-                    };
-
-                    try {
-                        const langchain = await ai(provider, model);
-                        const ai_response = await langchain.execute(systemPrompt, userPrompt);
-                        ai_result.push({ ...request, ...ai_response, error: null });
-                    } catch (err) {
-                        const error = err instanceof Error ? err.message : String(err);
-                        ai_result.push({
-                            ...request,
-                            ai_response: "",
-                            latency_s: 0,
-                            input_tokens: 0,
-                            output_tokens: 0,
-                            finish_reason: "",
-                            error,
-                        });
+            for (const { provider, model } of listProvidersModels) {
+                for (const { version, prompt: systemPrompt } of listSystemPrompts) {
+                    for (const userCase of listUserPrompts) {
+                        tasks.push(runOne(provider, model, version, systemPrompt, userCase));
                     }
                 }
             }
+
+            return Promise.all(tasks);
+        };
+
+        const start = performance.now();
+        const batches: Result[][] = [];
+
+        // Batches run one after another, to stay further from the providers' rate limits.
+        for (let batch = 0; batch < totalBatches; batch++) {
+            console.log(`Running batch ${batch + 1} of ${totalBatches}...`);
+            batches.push(await runBatch());
         }
 
-        // The full system prompt stays in ai_result; it is left out here to keep the output readable.
-        console.log(ai_result.map(({ system_prompt, ...row }) => row));
+        // Every Result keeps all its fields; the table shows only what is needed to compare them.
+        printResults(batches, performance.now() - start);
     } catch (err) {
         const error = err instanceof Error ? err.message : String(err);
-        // console.log("RESPONSE_AI-ERR", error);
+        console.error(`\nExecution stopped: ${error}`);
+        // Ends the process without waiting for the calls that are still open.
+        process.exit(1);
     }
 }
 

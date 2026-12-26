@@ -70,7 +70,7 @@ npm install -D -E @biomejs/biome@latest
 ## 5. Install libraries
 
 ```bash
-npm dotenv
+npm install dotenv
 ```
 
 ## 6. AI Providers libraries
@@ -78,3 +78,33 @@ npm dotenv
 ```bash
 npm install langchain @langchain/core @langchain/google-genai @langchain/google @langchain/anthropic @langchain/groq
 ```
+
+## 7. Environment variables
+
+`touch .env` in the project root (it is listed in `.gitignore`):
+
+```bash
+GOOGLE_API_KEY=your_key
+ANTHROPIC_API_KEY=your_key
+GROQ_API_KEY=your_key
+
+# provider:model, separated by |
+MODELS=google:gemini-3.5-flash-lite|groq:openai/gpt-oss-120b
+
+# Optional: how many times the whole batch runs (default 3)
+BATCHES=3
+```
+
+## 8. Run
+
+```bash
+npm run dev
+```
+
+## 9. Prompts as data
+
+`data/system_prompts.json` and `data/user_prompts.json` hold the prompts. `src/data.ts` reads and checks them at run time, so editing them does not require compiling.
+
+## 10. Output
+
+`src/utils.ts` prints the results with `console.table`, one table per model, followed by the errors and the totals with `console.log`.
