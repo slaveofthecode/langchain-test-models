@@ -62,3 +62,30 @@ src/
 ├── utils.ts             # Lectura de JSON, formato y tablas
 └── types.ts             # Tipos
 ```
+
+## Capturas de pantalla
+
+### 1. Avance
+
+![1. Avance](screenshot/1__running_batches.png)
+
+Cada línea indica qué lote se está ejecutando. Un lote empieza cuando termina el anterior.
+
+### 2. Resultados por modelo
+
+![2. Resultados por modelo](screenshot/2__table_results.png)
+
+Una tabla por modelo, con una fila por system prompt y caso:
+
+- `expected` es la respuesta correcta, y de `batch 1` a `batch 3` están las respuestas del modelo.
+- `hits` es cuántos lotes acertaron: `3/3` es acertar siempre. Una llamada fallida cuenta como fallo.
+- `tokens/call` y `avg ms/call` son promedios de las llamadas sin error.
+- `error (*1)` o `error 429 (*2)` es una llamada fallida. El mensaje completo está bajo su tabla.
+
+En esta ejecución, ambos errores son límites de peticiones por minuto de la capa gratuita.
+
+### 3. Totales
+
+![3. Totales](screenshot/3__footer_total.png)
+
+El resumen de toda la ejecución: aquí, 48 llamadas, de las que 37 respondieron y 11 fallaron, con 23 aciertos. Los aciertos se cuentan sobre las 48, así que las fallidas bajan el resultado.

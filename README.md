@@ -62,3 +62,30 @@ src/
 ├── utils.ts             # JSON reading, answer format and tables
 └── types.ts             # Types
 ```
+
+## Screenshots
+
+### 1. Progress
+
+![1. Progress](screenshot/1__running_batches.png)
+
+Each line shows which batch is running. A batch starts when the previous one has finished.
+
+### 2. Results per model
+
+![2. Results per model](screenshot/2__table_results.png)
+
+One table per model, with one row per system prompt and case:
+
+- `expected` is the right answer, and `batch 1` to `batch 3` are the model's answers.
+- `hits` is how many batches matched: `3/3` is always right. A failed call counts as a miss.
+- `tokens/call` and `avg ms/call` are averages of the successful calls.
+- `error (*1)` or `error 429 (*2)` is a failed call. The full message is below its table.
+
+In this run both errors are free tier limits on requests per minute.
+
+### 3. Totals
+
+![3. Totals](screenshot/3__footer_total.png)
+
+A summary of the whole run: here, 48 calls of which 37 answered and 11 failed, with 23 hits. The hits are counted over all 48 calls, so the failed ones lower the score.
