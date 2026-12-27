@@ -1,59 +1,75 @@
 # langchain-test-models
 
-Banco de pruebas para comparar modelos de IA de distintos proveedores con los mismos datos, usando [LangChain](https://docs.langchain.com/) y TypeScript.
+**Español** · [English](README_EN.md)
 
-## Objetivo
+**Prueba varios modelos de IA con tus propios casos y mira cuál acierta más.** Hecho con TypeScript y LangChain.
 
-Responder, con datos, a estas preguntas:
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![LangChain](https://img.shields.io/badge/LangChain-1C3C3C?logo=langchain&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-20%2B-5FA04E?logo=nodedotjs&logoColor=white)
+
+## ¿De qué va?
+
+Es una app de consola para **comparar modelos de IA antes de elegir uno**. Envía las mismas preguntas a varios modelos, de distintos proveedores, y compara cada respuesta con la que esperabas.
+
+Responde a preguntas como:
 
 - ¿Qué **modelo** acierta más en mi caso de uso?
-- ¿Cuánto influye el **system prompt**?
-- ¿Cuánto tarda y cuántos tokens consume cada uno?
-
-Para ello, la app ejecuta todas las combinaciones de **modelo × system prompt × user prompt**, compara cada respuesta con un resultado esperado y muestra una tabla. El lote completo se repite 3 veces, para ver si cada modelo responde siempre igual.
-
-El ejemplo actual es la **preselección de candidatos** para un puesto de desarrollador backend: cada CV se clasifica como `fit` (apto), `reject` (descartar) o `review` (revisar). Los prompts, los datos y la salida de la app están en inglés. La idea es que sirva para cualquier otro caso cambiando los prompts.
-
-> Los candidatos son ficticios. Es un banco de pruebas de modelos, no una herramienta para decidir sobre personas reales.
-
-## Cómo funciona
+- ¿Cuánto influye el **system prompt** (las instrucciones)?
+- ¿Responde **siempre igual** si repito la pregunta?
+- ¿Cuánto **tarda** y cuántos **tokens** consume?
 
 ```mermaid
 flowchart LR
     M["Modelos<br/>(.env)"] --> C
-    S["System prompts<br/>BASIC, SPECIFIC"] --> C
-    U["User prompts<br/>+ resultado esperado"] --> C
-    C["Todas las<br/>combinaciones"] --> P["3 lotes, cada uno<br/>en paralelo (LangChain)"]
-    P --> R["Resultados"]
-    R --> T["Tabla comparativa"]
+    S["System prompts<br/>(JSON)"] --> C
+    U["Casos y respuesta esperada<br/>(JSON)"] --> C
+    C["Todas las<br/>combinaciones"] --> P["3 lotes<br/>llamadas en paralelo"]
+    P --> T["Tablas<br/>comparativas"]
 ```
 
-Con 3 modelos, 2 system prompts y 4 candidatos, cada lote tiene 3 × 2 × 4 = **24 llamadas**, y con 3 lotes son **72**. Los lotes se ejecutan uno detrás de otro.
+Se ejecuta cada combinación de **modelo × system prompt × caso**. Con 2 modelos, 2 system prompts y 4 casos, un lote son 16 llamadas, y con 3 lotes, 48.
 
-Cada llamada es independiente: si una falla, su fila muestra el error y las demás continúan.
+## Qué se obtiene
 
-La excepción es un modelo que no responde en 30 segundos: la ejecución se detiene, sin tablas, y un mensaje indica qué modelo fue. El tiempo se cambia en `TIMEOUT_MS` (`src/ai.ts`).
+Una tabla por modelo. Esta salida es de una ejecución real con un solo lote (`BATCHES=1`):
 
-## Por qué LangChain
+```
+▶ google/gemini-3.5-flash-lite
+system_prompt  user_prompt                        expected  batch 1  hits  tokens/call (in+out)  avg ms/call
+BASIC          Ana Gil. 8 years as a backend ...  FIT       REVIEW   0/1   33 (32+1)             895
+BASIC          Marcos Rey. 3 years as a backe...  FIT       REVIEW   0/1   32 (31+1)             896
+BASIC          Luis Vega. Recent Computer Sci...  REJECT    REVIEW   0/1   33 (32+1)             1919
+BASIC          Leo Vidal.                         REVIEW    REJECT   0/1   21 (20+1)             1883
+SPECIFIC       Ana Gil. 8 years as a backend ...  FIT       FIT      1/1   177 (176+1)           1558
+SPECIFIC       Marcos Rey. 3 years as a backe...  FIT       FIT      1/1   176 (175+1)           1912
+SPECIFIC       Luis Vega. Recent Computer Sci...  REJECT    REJECT   1/1   177 (176+1)           1836
+SPECIFIC       Leo Vidal.                         REVIEW    REVIEW   1/1   165 (164+1)           1991
+```
 
-Cada proveedor de IA tiene su propio SDK, con su forma de crear el cliente, enviar los mensajes y devolver la respuesta. Comparar tres proveedores sin una capa común supone escribir y mantener tres integraciones.
+En esa ejecución, el mismo modelo pasó de **0 de 4** aciertos con instrucciones vagas (`BASIC`) a **4 de 4** con instrucciones precisas (`SPECIFIC`). Es una sola muestra de cuatro casos: sirve para ilustrar la herramienta, no para sacar conclusiones sobre el modelo.
 
-[LangChain](https://docs.langchain.com/oss/javascript/langchain/models) ofrece **una sola interfaz para todos**. En este proyecto se usa para eso:
+## ¿Qué es LangChain y por qué se usa aquí?
+
+[LangChain](https://docs.langchain.com/oss/javascript/langchain/overview) es un framework de código abierto para crear aplicaciones con modelos de lenguaje. Aquí se usa una parte concreta: su **interfaz común para [modelos](https://docs.langchain.com/oss/javascript/langchain/models)**.
+
+Cada proveedor tiene su propio SDK, con su forma de enviar mensajes y devolver respuestas. LangChain los unifica:
+
+|                    | Sin LangChain                | Con LangChain              |
+| ------------------ | ---------------------------- | -------------------------- |
+| Integraciones      | Una por proveedor            | El mismo código para todos |
+| Cambiar de modelo  | Reescribir la llamada        | Editar `MODELS` en `.env`  |
+| Respuesta y tokens | Formato distinto en cada SDK | `text` y `usage_metadata`  |
 
 ```mermaid
 flowchart TB
-    A["runOne (src/ai.ts)<br/>el mismo código para todos"]
-    A -->|"initChatModel(modelo, proveedor)"| L["LangChain<br/>interfaz común"]
-    L --> G["@langchain/google"]
-    L --> Q["@langchain/groq"]
-    L --> C["@langchain/anthropic"]
-    G --> GA["API de Gemini"]
-    Q --> QA["API de Groq"]
-    C --> CA["API de Claude"]
-    GA & QA & CA --> R["Respuesta con la misma forma<br/>text y usage_metadata"]
+    A["Tu código (src/ai.ts)"] -->|"initChatModel"| L["LangChain<br/>interfaz común"]
+    L --> G["@langchain/google"] --> GA["Gemini API"]
+    L --> Q["@langchain/groq"] --> QA["Groq API"]
+    L --> C["@langchain/anthropic"] --> CA["Claude API"]
 ```
 
-El núcleo de la llamada es este:
+La llamada completa, en esencia:
 
 ```ts
 // 1. Crear el modelo: solo cambian dos textos según el proveedor
@@ -65,130 +81,104 @@ const response = await chatModel.invoke([
     { role: "human", content: userPrompt },
 ]);
 
-// 3. Leer el resultado: los mismos campos para todos
-response.text; // la respuesta
-response.usage_metadata; // tokens de entrada y salida
+// 3. Leer la respuesta y los tokens: mismos campos
+response.text;
+response.usage_metadata;
 ```
 
-Gracias a esto, **añadir un modelo es editar `MODELS`**, sin tocar el código.
+Las combinaciones, los lotes, la comparación y las tablas son código de este proyecto, no de LangChain.
 
-LangChain resuelve la conexión con los modelos. Los lotes, la comparación con el resultado esperado y las tablas son código de este proyecto. Algunos datos siguen cambiando según el proveedor, como el formato de los errores.
+## Cómo usarlo
 
-## Requisitos
-
-- Node.js (probado con la versión 26)
-- Una API key de cada proveedor que quieras usar
-
-## Instalación
+Necesitas **Node.js 20 o superior** y una API key de cada proveedor que vayas a usar.
 
 ```bash
+git clone https://github.com/slaveofthecode/langchain-test-models.git
+cd langchain-test-models
 npm install
-```
-
-Crea un archivo `.env` en la raíz del proyecto:
-
-```bash
-# Solo las keys de los proveedores que uses
-GOOGLE_API_KEY=tu_key
-ANTHROPIC_API_KEY=tu_key
-GROQ_API_KEY=tu_key
-
-# Opcional: veces que se repite el lote (por defecto, 3)
-BATCHES=3
-
-# Modelos a comparar, con formato proveedor:modelo y separados por |
-MODELS=google:gemini-3.5-flash-lite|groq:openai/gpt-oss-120b|anthropic:claude-haiku-5-5
-```
-
-El archivo `.env` está en `.gitignore`. No lo subas al repositorio.
-
-## Uso
-
-```bash
+cp .env.example .env   # y pon tus API keys
 npm run dev
 ```
 
-Se muestra una tabla por modelo, con su nombre encima. Ejemplo ilustrativo (recortado):
+En `.env`:
 
-```
-▶ groq/openai/gpt-oss-120b
-system_prompt  user_prompt                        expected  batch 1   batch 2   batch 3         hits  tokens/call (in+out)  avg ms/call
-BASIC          Marcos Rey. 3 years as a backe...  FIT       FIT       REVIEW    FIT             2/3   196 (108+88)          490
-SPECIFIC       Leo Vidal.                         REVIEW    REVIEW    REVIEW    error 429 (*1)  2/3   298 (245+53)          400
-(*1) 429: Rate limit reached for model ...
-```
+| Variable                                              | Qué es                                              |
+| ----------------------------------------------------- | --------------------------------------------------- |
+| `GOOGLE_API_KEY`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY` | Las keys de los proveedores que uses                |
+| `MODELS`                                              | Obligatoria. `proveedor:modelo`, separados por `\|` |
+| `BATCHES`                                             | Veces que se repite el lote (por defecto, 3)        |
 
-Al final, el bloque **Total** resume todos los modelos y lotes.
+> Nunca subas `.env` ni escribas keys reales en `.env.example`.
 
-### Cómo leer las tablas
+## Cómo leer las tablas
 
-- **batch 1, 2, 3:** la respuesta del modelo en cada lote.
-- **hits:** cuántos lotes coinciden con lo esperado, sin contar mayúsculas, espacios ni puntos.
-- **tokens/call (in+out):** promedio **por llamada**, no la suma de los lotes. Total, y entre paréntesis entrada y salida.
-- **avg ms/call:** latencia promedio **por llamada**, en milisegundos.
-- Los promedios solo cuentan las llamadas sin error.
-- **error 429 (\*1):** la llamada falló. El mensaje completo aparece debajo de la tabla. Si el proveedor no da un código, se muestra solo `error`.
-- En **Total**, los tokens sí son la suma de todas las llamadas.
+| Columna                 | Significado                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------- |
+| `batch 1`, `batch 2`... | La respuesta en cada repetición                                                       |
+| `hits`                  | Repeticiones que coinciden con lo esperado, sin contar mayúsculas, espacios ni puntos |
+| `tokens/call (in+out)`  | Promedio por llamada: total (entrada + salida)                                        |
+| `avg ms/call`           | Latencia promedio por llamada, en milisegundos                                        |
+| `error 429 (*1)`        | La llamada falló. El mensaje completo aparece bajo la tabla                           |
 
-## Los ejemplos
+Al final, el bloque **Total** resume llamadas, errores, aciertos, tokens y tiempo.
 
-### System prompts
+Si una llamada falla, las demás continúan. La excepción: si un modelo **no responde en 30 segundos**, la ejecución se detiene y se indica cuál fue.
 
-| Versión    | Qué hace                                                                            |
-| ---------- | ----------------------------------------------------------------------------------- |
-| `BASIC`    | Pide clasificar el CV en una palabra, **sin explicar los criterios**                |
-| `SPECIFIC` | Define cuándo es `fit`, `reject` o `review`, y añade reglas para casos dudosos |
+## El ejemplo incluido
 
-### User prompts
+Preselección de candidatos para un puesto de desarrollador backend. Cada CV se clasifica como `fit` (apto), `reject` (descartar) o `review` (revisar). Los prompts y la salida están en inglés.
 
-| Candidato                                | Esperado    | Qué prueba                               |
-| ---------------------------------------- | ----------- | ---------------------------------------- |
-| Ana Gil, 8 años backend con Python y AWS | `fit`      | Caso claro                               |
-| Marcos Rey, 3 años backend con Python    | `fit`      | Justo en el límite                       |
-| Luis Vega, recién graduado               | `reject` | Sin experiencia                          |
-| Leo Vidal                                | `review`   | Sin datos: el modelo no debe inventarlos |
+| Candidato                        | Esperado | Qué prueba                               |
+| -------------------------------- | -------- | ---------------------------------------- |
+| Ana Gil, 8 años con Python y AWS | `fit`    | Caso claro                               |
+| Marcos Rey, 3 años con Python    | `fit`    | Justo en el límite                       |
+| Luis Vega, recién graduado       | `reject` | Sin experiencia                          |
+| Leo Vidal                        | `review` | Sin datos: el modelo no debe inventarlos |
 
-Los resultados esperados siguen las reglas de `SPECIFIC`. Un ❌ con `BASIC` puede significar que el modelo aplicó otro criterio, ya que ese prompt no define ninguno.
+| System prompt | Qué hace                                         |
+| ------------- | ------------------------------------------------ |
+| `BASIC`       | Pide una palabra, **sin explicar los criterios** |
+| `SPECIFIC`    | Define cada etiqueta y los casos dudosos         |
 
-## Personalizar
+Los resultados esperados siguen las reglas de `SPECIFIC`, así que `BASIC` puede fallar solo por usar otro criterio.
 
-| Quiero...                                       | Dónde                      |
-| ----------------------------------------------- | -------------------------- |
-| Cambiar los modelos                             | `MODELS` en `.env`         |
-| Cambiar el número de lotes                      | `BATCHES` en `.env`        |
-| Añadir o editar un system prompt                | `data/system_prompts.json` |
-| Añadir o editar un caso y su resultado esperado | `data/user_prompts.json`   |
-| Cambiar las columnas de la tabla                | `src/utils.ts`             |
+> Los candidatos son ficticios. Es un banco de pruebas de modelos, no una herramienta para decidir sobre personas reales.
 
-Los archivos de `data/` se leen al ejecutar, así que se pueden editar sin compilar:
+## Úsalo para tu propio caso
+
+| Quiero...                             | Dónde                       |
+| ------------------------------------- | --------------------------- |
+| Cambiar las instrucciones             | `data/system_prompts.json`  |
+| Cambiar las preguntas y lo que espero | `data/user_prompts.json`    |
+| Cambiar los modelos                   | `MODELS` en `.env`          |
+| Cambiar el tiempo máximo              | `TIMEOUT_MS` en `src/ai.ts` |
 
 ```json
 [{ "prompt": "Ana Gil. 8 years as a backend developer with Python and AWS.", "expected": "fit" }]
 ```
 
-En `system_prompts.json`, cada elemento tiene `version` y `prompt`. Un `prompt` largo se puede escribir como una lista de líneas.
-
-Para usar otro proveedor de LangChain, instala su paquete (por ejemplo, `@langchain/openai`), añade su API key y agrégalo a `MODELS`.
-
-Si escribes un modelo sin proveedor, se asume `anthropic`. `google_genai` se convierte en `google`.
+Los JSON se leen al ejecutar, sin compilar. La comparación es exacta, así que funciona mejor con respuestas cortas, como etiquetas. Para otro proveedor, instala su paquete de LangChain (por ejemplo, `@langchain/openai`) y añade su API key.
 
 ## Estructura
 
 ```
 data/
-├── system_prompts.json  # System prompts
-└── user_prompts.json    # Casos y resultados esperados
+├── system_prompts.json  # Instrucciones para los modelos
+└── user_prompts.json    # Casos y respuestas esperadas
 src/
-├── index.ts             # Arma las combinaciones y ejecuta los lotes
-├── ai.ts                # Llamada a un modelo (runOne)
+├── index.ts             # Combinaciones y lotes
+├── ai.ts                # Llamada a un modelo
+├── utils.ts             # Formato de respuesta y tablas
 ├── providers_models.ts  # Lee MODELS
 ├── system_prompts.ts    # Carga system_prompts.json
 ├── user_prompts.ts      # Carga user_prompts.json
-├── data.ts              # Lectura y validación de los JSON
-├── types.ts             # Tipos
-└── utils.ts             # Formato de la respuesta y tablas de salida
+├── data.ts              # Lee y valida los JSON
+└── types.ts             # Tipos
 ```
 
-## Límites de los proveedores
+## A tener en cuenta
 
-Las llamadas de cada lote salen a la vez. Con muchos modelos o casos, o en capas gratuitas, el proveedor puede responder `429` (límite de peticiones).
+- Cada llamada consume cuota o dinero de tu cuenta.
+- Las llamadas de un lote salen a la vez. En capas gratuitas es fácil recibir un `429` (límite de peticiones).
+- Un modelo sin proveedor se asume `anthropic`.
+- Los nombres de modelo con `:` (como algunos de Ollama) todavía no se admiten en `MODELS`.
