@@ -32,10 +32,16 @@ export async function runOne(
                 { role: "system", content: systemPrompt },
                 { role: "human", content: userCase.prompt },
             ],
-            { signal: AbortSignal.timeout(TIMEOUT_MS) },
+            {
+                signal: AbortSignal.timeout(TIMEOUT_MS),
+            },
         );
 
-        return { ...request, ...formatToAI_Response(response, start), error: null };
+        return {
+            ...request,
+            ...formatToAI_Response(response, start),
+            error: null,
+        };
     } catch (err) {
         if (err instanceof Error && err.name === "TimeoutError") {
             throw new Error(`${provider}/${model} did not respond within ${TIMEOUT_MS / 1000} s.`);

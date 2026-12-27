@@ -1,5 +1,5 @@
-import { readList, readText } from "./data.js";
 import type { UserCase } from "./types.js";
+import { readList, readText } from "./utils.js";
 
 const FILE = "user_prompts.json";
 

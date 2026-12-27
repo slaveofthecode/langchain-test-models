@@ -1,4 +1,4 @@
-import { readList, readText } from "./data.js";
+import { readList, readText } from "./utils.js";
 
 const FILE = "system_prompts.json";
 

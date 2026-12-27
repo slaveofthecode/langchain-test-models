@@ -97,7 +97,7 @@ npm run dev
 
 ## 9. Prompts as data
 
-`data/system_prompts.json` and `data/user_prompts.json` hold the prompts. `src/data.ts` reads and checks them at run time, so editing them does not require compiling.
+`data/system_prompts.json` and `data/user_prompts.json` hold the prompts. `readList` and `readText` in `src/utils.ts` read and check them at run time, so editing them does not require compiling.
 
 ## 10. Output
 
